@@ -95,15 +95,17 @@ void unmqr(
         blas_dev_call(
             oneapi::mkl::lapack::unmqr(
                 solver, side_, trans_, m, n, k,
-                (scalar_t*) dA, ldda, (scalar_t*) dtau, dC, lddc,
-                (scalar_t*) dev_work, lwork ));
+                const_cast<scalar_t*>( dA ), ldda,
+                const_cast<scalar_t*>( dtau ), dC, lddc,
+                reinterpret_cast<scalar_t*>( dev_work ), lwork ));
     }
     else {
         blas_dev_call(
             oneapi::mkl::lapack::ormqr(
                 solver, side_, trans_, m, n, k,
-                (scalar_t*) dA, ldda, (scalar_t*) dtau, dC, lddc,
-                (scalar_t*) dev_work, lwork ));
+                const_cast<scalar_t*>( dA ), ldda,
+                const_cast<scalar_t*>( dtau ), dC, lddc,
+                reinterpret_cast<scalar_t*>( dev_work ), lwork ));
     }
 
     blas::device_memset( dev_info, 0, 1, queue );

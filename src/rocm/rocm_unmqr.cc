@@ -69,7 +69,8 @@ rocblas_status rocsolver_unmqr(
 {
     return rocsolver_sormqr(
         solver, side, trans, m, n, k,
-        (float*) dA, ldda, (float*) dtau, dC, lddc );
+        const_cast<float*>( dA ), ldda,
+        const_cast<float*>( dtau ), dC, lddc );
 }
 
 //----------
@@ -81,7 +82,8 @@ rocblas_status rocsolver_unmqr(
 {
     return rocsolver_dormqr(
         solver, side, trans, m, n, k,
-        (double*) dA, ldda, (double*) dtau, dC, lddc );
+        const_cast<double*>( dA ), ldda,
+        const_cast<double*>( dtau ), dC, lddc );
 }
 
 //----------
@@ -92,11 +94,13 @@ rocblas_status rocsolver_unmqr(
     std::complex<float> const* dtau,
     std::complex<float>* dC, rocblas_int lddc )
 {
+    using S = std::complex<float>;
+    using T = rocblas_float_complex;
     return rocsolver_cunmqr(
         solver, side, trans, m, n, k,
-        (rocblas_float_complex*) dA, ldda,
-        (rocblas_float_complex*) dtau,
-        (rocblas_float_complex*) dC, lddc );
+        reinterpret_cast<T*>( const_cast<S*>( dA )), ldda,
+        reinterpret_cast<T*>( const_cast<S*>( dtau )),
+        reinterpret_cast<T*>( dC ), lddc );
 }
 
 //----------
@@ -107,11 +111,13 @@ rocblas_status rocsolver_unmqr(
     std::complex<double> const* dtau,
     std::complex<double>* dC, rocblas_int lddc )
 {
+    using S = std::complex<double>;
+    using T = rocblas_double_complex;
     return rocsolver_zunmqr(
         solver, side, trans, m, n, k,
-        (rocblas_double_complex*) dA, ldda,
-        (rocblas_double_complex*) dtau,
-        (rocblas_double_complex*) dC, lddc );
+        reinterpret_cast<T*>( const_cast<S*>( dA )), ldda,
+        reinterpret_cast<T*>( const_cast<S*>( dtau )),
+        reinterpret_cast<T*>( dC ), lddc );
 }
 
 //------------------------------------------------------------------------------

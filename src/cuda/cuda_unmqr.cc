@@ -73,9 +73,9 @@ cusolverStatus_t cusolver_unmqr_bufferSize(
 {
     return cusolverDnCunmqr_bufferSize(
         solver, side, trans, m, n, k,
-        (cuFloatComplex const*) dA, ldda,
-        (cuFloatComplex const*) dtau,
-        (cuFloatComplex const*) dC, lddc, lwork );
+        reinterpret_cast<cuFloatComplex const*>( dA ), ldda,
+        reinterpret_cast<cuFloatComplex const*>( dtau ),
+        reinterpret_cast<cuFloatComplex const*>( dC ), lddc, lwork );
 }
 
 //----------
@@ -87,9 +87,9 @@ cusolverStatus_t cusolver_unmqr_bufferSize(
 {
     return cusolverDnZunmqr_bufferSize(
         solver, side, trans, m, n, k,
-        (cuDoubleComplex const*) dA, ldda,
-        (cuDoubleComplex const*) dtau,
-        (cuDoubleComplex const*) dC, lddc, lwork );
+        reinterpret_cast<cuDoubleComplex const*>( dA ), ldda,
+        reinterpret_cast<cuDoubleComplex const*>( dtau ),
+        reinterpret_cast<cuDoubleComplex const*>( dC ), lddc, lwork );
 }
 
 //------------------------------------------------------------------------------
@@ -130,10 +130,10 @@ cusolverStatus_t cusolver_unmqr(
 {
     return cusolverDnCunmqr(
         solver, side, trans, m, n, k,
-        (cuFloatComplex const*) dA, ldda,
-        (cuFloatComplex const*) dtau,
-        (cuFloatComplex*) dC, lddc,
-        (cuFloatComplex*) dev_work, lwork, info );
+        reinterpret_cast<cuFloatComplex const*>( dA ), ldda,
+        reinterpret_cast<cuFloatComplex const*>( dtau ),
+        reinterpret_cast<cuFloatComplex*>( dC ), lddc,
+        reinterpret_cast<cuFloatComplex*>( dev_work ), lwork, info );
 }
 
 //----------
@@ -146,10 +146,10 @@ cusolverStatus_t cusolver_unmqr(
 {
     return cusolverDnZunmqr(
         solver, side, trans, m, n, k,
-        (cuDoubleComplex const*) dA, ldda,
-        (cuDoubleComplex const*) dtau,
-        (cuDoubleComplex*) dC, lddc,
-        (cuDoubleComplex*) dev_work, lwork, info );
+        reinterpret_cast<cuDoubleComplex const*>( dA ), ldda,
+        reinterpret_cast<cuDoubleComplex const*>( dtau ),
+        reinterpret_cast<cuDoubleComplex*>( dC ), lddc,
+        reinterpret_cast<cuDoubleComplex*>( dev_work ), lwork, info );
 }
 
 //------------------------------------------------------------------------------
@@ -231,7 +231,7 @@ void unmqr(
             blas::internal::side2cublas( side ),
             blas::internal::op2cublas( trans ),
             m_, n_, k_, dA, ldda_, dtau, dC, lddc_,
-            (scalar_t*) dev_work, lwork, dev_info ));
+            reinterpret_cast<scalar_t*>( dev_work ), lwork, dev_info ));
 }
 
 //------------------------------------------------------------------------------
