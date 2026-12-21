@@ -19,7 +19,6 @@ template< typename scalar_t >
 void test_gemqrt_work( Params& params, bool run )
 {
     using real_t = blas::real_type< scalar_t >;
-    using blas::min;
     using blas::max;
 
     // get & mark input values
@@ -41,14 +40,23 @@ void test_gemqrt_work( Params& params, bool run )
     params.ref_time();
     params.ref_gflops();
     params.gflops();
+    params.msg();
 
     if (! run)
         return;
 
+    // Q is mq-by-mq, the product of k reflectors.
+    int64_t mq = (side == lapack::Side::Left ? m : n);
+
+    // skip invalid sizes
+    if (k > mq) {
+        params.msg() = "skipping: requires k <= m (left) or k <= n (right)";
+        return;
+    }
+
     //---------- setup
-    // V is q-by-k, where Q is q-by-q: q = m if side = Left, q = n if side = Right.
-    int64_t q = (side == lapack::Side::Left ? m : n);
-    int64_t ldv = roundup( blas::max( 1, q ), align );
+    // V is mq-by-k.
+    int64_t ldv = roundup( blas::max( 1, mq ), align );
     int64_t ldt = roundup( nb, align );
     int64_t ldc = roundup( blas::max( 1, m ), align );
     size_t size_V = (size_t) blas::max( 1, ldv * k );
@@ -67,10 +75,8 @@ void test_gemqrt_work( Params& params, bool run )
     lapack::larnv( idist, iseed, C_tst.size(), &C_tst[0] );
     C_ref = C_tst;
 
-    // Calling this to set up the matrices; there is nothing to factor if k = 0.
-    if (k > 0) {
-        lapack::geqrt( q, k, nb, &V[0], ldv, &T[0], ldt );
-    }
+    // Calling this to set up the matrices
+    lapack::geqrt( mq, k, nb, &V[0], ldv, &T[0], ldt );
 
     //---------- run test
     testsweeper::flush_cache( params.cache() );
