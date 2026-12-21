@@ -74,12 +74,7 @@ void test_unmqr_device_work( Params& params, bool run )
     std::vector< scalar_t > C_tst( size_C );
     std::vector< scalar_t > C_ref( size_C );
 
-    // Householder reflectors from the QR factorization of an mq-by-k matrix.
     lapack::generate_matrix( params.matrix, mq, k, A.data(), lda );
-    int64_t info_qrf = lapack::geqrf( mq, k, A.data(), lda, tau.data() );
-    if (info_qrf != 0) {
-        fprintf( stderr, "lapack::geqrf returned error %lld\n", llong( info_qrf ) );
-    }
 
     int64_t idist = 1;
     int64_t iseed[4] = { 0, 1, 2, 3 };
@@ -93,8 +88,25 @@ void test_unmqr_device_work( Params& params, bool run )
     scalar_t*        dC_tst = blas::device_malloc< scalar_t >( size_C, queue );
     device_info_int* d_info = blas::device_malloc< device_info_int >( 1, queue );
     blas::device_copy_matrix( mq, k, A.data(), lda, dA, lda, queue );
-    blas::device_memcpy( d_tau, tau.data(), k, queue );
     blas::device_copy_matrix( m, n, C_tst.data(), ldc, dC_tst, ldc, queue );
+
+    // Householder reflectors from the QR factorization of an mq-by-k matrix,
+    // computed on the GPU and copied back for the LAPACK reference.
+    size_t d_size_qrf, h_size_qrf;
+    lapack::geqrf_work_size_bytes( mq, k, dA, lda, &d_size_qrf, &h_size_qrf, queue );
+    char* d_work_qrf = blas::device_malloc< char >( d_size_qrf, queue );
+    std::vector<char> h_work_qrf( h_size_qrf );
+    lapack::geqrf( mq, k, dA, lda, d_tau, d_work_qrf, d_size_qrf,
+                   h_work_qrf.data(), h_size_qrf, d_info, queue );
+    device_info_int info_qrf = 0;
+    blas::device_memcpy( &info_qrf, d_info, 1, queue );
+    blas::device_copy_matrix( mq, k, dA, lda, A.data(), lda, queue );
+    blas::device_memcpy( tau.data(), d_tau, k, queue );
+    queue.sync();
+    blas::device_free( d_work_qrf, queue );
+    if (info_qrf != 0) {
+        fprintf( stderr, "lapack::geqrf returned error %lld\n", llong( info_qrf ) );
+    }
 
     // Set info to nonzero, to check that unmqr sets it.
     device_info_int info_tst = -1;
@@ -113,16 +125,9 @@ void test_unmqr_device_work( Params& params, bool run )
     }
 
     // Allocate workspace.
-    // Real uses the ormqr name, complex unmqr; both are the same routine.
     size_t d_size, h_size;
-    if constexpr (blas::is_complex_v< scalar_t >) {
-        lapack::unmqr_work_size_bytes( side, trans, m, n, k, dA, lda, d_tau,
-                                       dC_tst, ldc, &d_size, &h_size, queue );
-    }
-    else {
-        lapack::ormqr_work_size_bytes( side, trans, m, n, k, dA, lda, d_tau,
-                                       dC_tst, ldc, &d_size, &h_size, queue );
-    }
+    lapack::unmqr_work_size_bytes( side, trans, m, n, k, dA, lda, d_tau,
+                                   dC_tst, ldc, &d_size, &h_size, queue );
     char* d_work = blas::device_malloc< char >( d_size, queue );
     std::vector<char> h_work_vector( h_size );
     char* h_work = h_work_vector.data();
@@ -145,14 +150,8 @@ void test_unmqr_device_work( Params& params, bool run )
     queue.sync();
     double time = testsweeper::get_wtime();
 
-    if constexpr (blas::is_complex_v< scalar_t >) {
-        lapack::unmqr( side, trans, m, n, k, dA, lda, d_tau, dC_tst, ldc,
-                       d_work, d_size, h_work, h_size, d_info, queue );
-    }
-    else {
-        lapack::ormqr( side, trans, m, n, k, dA, lda, d_tau, dC_tst, ldc,
-                       d_work, d_size, h_work, h_size, d_info, queue );
-    }
+    lapack::unmqr( side, trans, m, n, k, dA, lda, d_tau, dC_tst, ldc,
+                   d_work, d_size, h_work, h_size, d_info, queue );
 
     queue.sync();
     time = testsweeper::get_wtime() - time;
@@ -209,7 +208,8 @@ void test_unmqr_device_work( Params& params, bool run )
             error /= (mq * Cnorm);
 
         params.error() = error;
-        params.okay() = (error < tol) && (info_tst == 0) && (info_ref == 0);
+        params.okay() = (error < tol) && (info_qrf == 0) && (info_tst == 0)
+                        && (info_ref == 0);
     }
 }
 
