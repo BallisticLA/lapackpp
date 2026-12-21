@@ -719,10 +719,11 @@ endif()
 
 # Search for LAPACK library.
 message( "" )
-# LAPACKFinder and LAPACKConfig rebuild lapackpp_defs_ on every run.
-set( lapackpp_defs_ "" )
 if (BLA_VENDOR OR use_cmake_find_lapack)
     message( DEBUG "Using CMake's FindLAPACK" )
+    # LAPACKFinder resets lapackpp_defs_ but does not run on this path,
+    # so start empty rather than from the value cached below.
+    set( lapackpp_defs_ "" )
     find_package( LAPACK )
 else()
     message( DEBUG "Using LAPACKFinder" )
